@@ -20,12 +20,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/sonner";
-import { cn } from "@/lib/utils";
-import { Flag, MoreHorizontal, Pause, Pencil, Play, Square, Target, Trash2, Trophy } from "lucide-react";
+import { Flag, MoreHorizontal, Pause, Pencil, Play, Square, Target, Trash2 } from "lucide-react";
 import { useExtracted } from "next-intl";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { formatRelativeTime } from "../lib/experimentHelpers";
+import { CompleteExperimentDialog } from "./CompleteExperimentDialog";
 import { ExperimentDialog } from "./ExperimentDialog";
 import { ExperimentResultsPanel } from "./ExperimentResultsPanel";
 import { StatusBadge } from "./StatusBadge";
@@ -55,6 +55,7 @@ export function ExperimentRow({
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [completeOpen, setCompleteOpen] = useState(false);
+  const [pauseOpen, setPauseOpen] = useState(false);
   const primaryGoalName =
     experiment.primaryGoal?.name || (experiment.primaryGoalId ? t("Untitled goal") : t("No goal"));
 
@@ -91,30 +92,17 @@ export function ExperimentRow({
     }
   };
 
-  const handleComplete = async () => {
-    if (await setStatus("completed")) setCompleteOpen(false);
+  const handlePause = async () => {
+    if (await setStatus("paused")) setPauseOpen(false);
   };
 
-  const isRunning = experiment.status === "running";
-
   return (
-    <div
-      className={cn(
-        "overflow-hidden rounded-lg border bg-white dark:bg-neutral-900",
-        isRunning ? "border-emerald-500/20 dark:border-emerald-500/15" : "border-neutral-100 dark:border-neutral-850"
-      )}
-    >
+    <div className="overflow-hidden rounded-lg border border-neutral-100 bg-white dark:border-neutral-850 dark:bg-neutral-900">
       <div className="flex flex-col gap-3 border-b border-neutral-100 p-4 dark:border-neutral-850 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="truncate text-base font-medium text-neutral-900 dark:text-neutral-50">{experiment.name}</h3>
             <StatusBadge status={experiment.status} />
-            {experiment.winningVariant && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                <Trophy className="h-3 w-3" />
-                <span className="font-mono">{experiment.winningVariant}</span>
-              </span>
-            )}
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
             <MetaChip icon={<Flag className="h-3.5 w-3.5" />}>
@@ -135,14 +123,14 @@ export function ExperimentRow({
             {experiment.status !== "running" && experiment.status !== "completed" && (
               <Button size="sm" onClick={() => setStatus("running")} disabled={updateMutation.isPending}>
                 <Play className="h-3.5 w-3.5" />
-                {t("Start")}
+                {experiment.status === "paused" ? t("Resume") : t("Start")}
               </Button>
             )}
             {experiment.status === "running" && (
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={() => setStatus("paused")}
+                onClick={() => setPauseOpen(true)}
                 disabled={updateMutation.isPending}
               >
                 <Pause className="h-3.5 w-3.5" />
@@ -162,7 +150,7 @@ export function ExperimentRow({
             )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="smIcon" variant="ghost" aria-label={t("Actions")}>
+                <Button size="iconSm" variant="ghost" aria-label={t("Actions")}>
                   <MoreHorizontal className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
@@ -223,26 +211,28 @@ export function ExperimentRow({
         </AlertDialogContent>
       </AlertDialog>
 
+      <CompleteExperimentDialog experiment={experiment} open={completeOpen} onOpenChange={setCompleteOpen} />
+
       <AlertDialog
-        open={completeOpen}
+        open={pauseOpen}
         onOpenChange={open => {
-          if (!updateMutation.isPending) setCompleteOpen(open);
+          if (!updateMutation.isPending) setPauseOpen(open);
         }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Complete this experiment?")}</AlertDialogTitle>
+            <AlertDialogTitle>{t("Pause experiment?")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t(
-                'This permanently ends "{name}": a completed experiment can\'t be restarted. Its feature flag keeps serving variants until you change it.',
-                { name: experiment.name }
+                "Pausing switches the {flagKey} flag off, so every visitor gets the fallback in your code and no new exposures are recorded. Anything else that reads this flag is switched off too. Resuming switches it back on and returns visitors to their variants.",
+                { flagKey: experiment.featureFlag.key }
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={updateMutation.isPending}>{t("Cancel")}</AlertDialogCancel>
-            <Button loading={updateMutation.isPending} loadingLabel={t("Completing...")} onClick={handleComplete}>
-              {t("Complete experiment")}
+            <Button loading={updateMutation.isPending} loadingLabel={t("Pausing...")} onClick={handlePause}>
+              {t("Pause")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

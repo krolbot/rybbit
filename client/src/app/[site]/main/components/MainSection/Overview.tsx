@@ -9,6 +9,7 @@ import { percentDelta } from "@/lib/delta";
 import { cn, formatSecondsAsMinutesAndSeconds } from "@/lib/utils";
 import NumberFlow from "@number-flow/react";
 import { AlertCircle, ChevronDown, ChevronUp, RefreshCcw } from "lucide-react";
+import { DateTime } from "luxon";
 import { useExtracted } from "next-intl";
 import { useState } from "react";
 import { useGetOverview } from "../../../../../api/analytics/hooks/useGetOverview";
@@ -68,6 +69,7 @@ const Stat = ({
   flash: FlashInputs;
 }) => {
   const { selectedStat, setSelectedStat, site, bucket, time } = useStore();
+  const timeZone = useTimezone();
   const [isHovering, setIsHovering] = useState(false);
   const displayValue = decimals ? Number(value.toFixed(decimals)) : value;
 
@@ -83,9 +85,10 @@ const Stat = ({
       ?.filter(d => {
         // For past-minutes mode, ensure we only show data within the specified time range
         if (time.mode === "past-minutes") {
-          const timestamp = new Date(d.time);
-          const now = new Date();
-          const startTime = new Date(now.getTime() - time.pastMinutesStart * 60 * 1000);
+          // Bucket times are in the dashboard's timezone; the browser's would shift the window.
+          const timestamp = DateTime.fromSQL(d.time, { zone: timeZone });
+          const now = DateTime.now();
+          const startTime = now.minus({ minutes: time.pastMinutesStart });
           return timestamp >= startTime && timestamp <= now;
         }
         return true;
@@ -98,7 +101,7 @@ const Stat = ({
   return (
     <div
       className={cn(
-        "flex flex-col cursor-pointer border-r border-neutral-100 dark:border-neutral-800 last:border-r-0 text-nowrap",
+        "flex flex-col cursor-pointer bg-white dark:bg-neutral-900 text-nowrap",
         selectedStat === id && "bg-neutral-0 dark:bg-neutral-850"
       )}
       onClick={() => setSelectedStat(id)}
@@ -201,7 +204,9 @@ export function Overview() {
   const currentSessionDuration = overviewData?.session_duration ?? 0;
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-0 items-center">
+    // Hairline seams are the 1px gap showing the grid's tint between opaque tiles, so they stay right
+    // however the row wraps (a per-tile border-r leaves a stray edge at each wrap).
+    <div className="grid grid-cols-2 gap-px bg-neutral-100 md:grid-cols-3 lg:grid-cols-6 dark:bg-neutral-800">
       <Stat
         title={t("Unique Users")}
         id="users"

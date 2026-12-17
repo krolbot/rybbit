@@ -7,7 +7,6 @@ import { REPLAY_BUDGET_LUA } from "./replayBudgetLua.js";
 
 const KEY = "replay:budget:42:session-1";
 const CAP = 1000;
-const SHORT_TTL_MS = 1_000;
 const TTL_MS = 60_000;
 
 interface BudgetMockRedis {
@@ -46,8 +45,10 @@ describe("replayBudgetCharge Lua script", () => {
 
   it("slides the TTL on refused batches too", async () => {
     await charge(CAP);
-    await redis.pexpire(KEY, SHORT_TTL_MS);
+    // Short enough to tell a slid TTL from the original, long enough that the
+    // key can't expire before the refused charge runs on a slow CI runner.
+    await redis.pexpire(KEY, 5_000);
     expect(await charge(10)).toEqual([0, CAP]);
-    expect(await redis.pttl(KEY)).toBeGreaterThan(SHORT_TTL_MS);
+    expect(await redis.pttl(KEY)).toBeGreaterThan(5_000);
   });
 });

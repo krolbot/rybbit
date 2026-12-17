@@ -51,18 +51,18 @@ export function SocialButtons({ onError, callbackURL, mode = "signin", className
     <>
       <div className={`flex flex-col gap-2 ${className}`}>
         {configs?.oidcProvider && (
-          <Button type="button" onClick={handleOIDCAuth} className="h-11">
+          <Button type="button" onClick={handleOIDCAuth}>
             <SiOpenid />
             {configs.oidcProvider.name}
           </Button>
         )}
         {IS_CLOUD && (
           <>
-            <Button type="button" onClick={() => handleSocialAuth("google")} className="h-11">
+            <Button type="button" onClick={() => handleSocialAuth("google")}>
               <Image src="/crawlers/Google.svg" alt="Google" width={16} height={16} />
               {t("Continue with Google")}
             </Button>
-            <Button type="button" onClick={() => handleSocialAuth("github")} className="h-11">
+            <Button type="button" onClick={() => handleSocialAuth("github")}>
               <SiGithub />
               {t("Continue with GitHub")}
             </Button>
